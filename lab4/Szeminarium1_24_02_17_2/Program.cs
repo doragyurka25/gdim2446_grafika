@@ -409,7 +409,7 @@ namespace Szeminarium1_24_02_17_2
 
             if (location == -1)
             {
-                throw new Exception($"{ViewMatrixVariableName} uniform not found on shader.");
+                throw new Exception($"{ProjectionMatrixVariableName} uniform not found on shader.");
             }
 
             Gl.UniformMatrix4(location, 1, false, (float*)&projectionMatrix);

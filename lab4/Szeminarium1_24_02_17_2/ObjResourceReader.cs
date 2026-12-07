@@ -12,6 +12,8 @@ namespace Szeminarium1_24_02_17_2
             public int TexCoordIndex;
             public int NormalIndex;
 
+            //egyetlen sor harom indexet tartalmazza
+            //Position-, TextCoord- es NormalIndex
             public FaceVertex(int positionIndex, int texCoordIndex, int normalIndex)
             {
                 PositionIndex = positionIndex;
@@ -19,11 +21,11 @@ namespace Szeminarium1_24_02_17_2
                 NormalIndex = normalIndex;
             }
         }
-        public static unsafe GlObject CreateSatelliteWithColor(GL Gl, float[] faceColor)
+        public static GlObject CreateSatelliteWithColor(GL Gl, float[] faceColor)
             => CreateObjectFromResource(Gl, "Szeminarium1_24_02_17_2.Resources.satellite_obj.obj", faceColor);
 
 
-        public static unsafe GlObject CreateObjectFromResource(GL Gl, string resourceName, float[] faceColor)
+        public static GlObject CreateObjectFromResource(GL Gl, string resourceName, float[] faceColor)
         {
             uint vao = Gl.GenVertexArray();
             Gl.BindVertexArray(vao);
@@ -71,10 +73,12 @@ namespace Szeminarium1_24_02_17_2
             return new GlObject(vao, vertices, colors, indices, indexArrayLength, Gl);
         }
 
-        private static unsafe void CreateGlArraysFromObjArrays(float[] faceColor, List<float[]> objVertices, List<float[]> objNormals, List<FaceVertex[]> objFaces, List<float> glVertices, List<float> glColors, List<uint> glIndices)
+        //itt alakitom at a .obj-t opengl kompatibilis alakra
+        private static void CreateGlArraysFromObjArrays(float[] faceColor, List<float[]> objVertices, List<float[]> objNormals, List<FaceVertex[]> objFaces, List<float> glVertices, List<float> glColors, List<uint> glIndices)
         {
             Dictionary<string, int> glVertexIndices = new Dictionary<string, int>();
 
+            //vegigfutok az objecteken
             foreach (var objFace in objFaces)
             {
                 var aObjVertex = objVertices[objFace[0].PositionIndex - 1];
@@ -84,6 +88,7 @@ namespace Szeminarium1_24_02_17_2
                 var cObjVertex = objVertices[objFace[2].PositionIndex - 1];
                 var c = new Vector3D<float>(cObjVertex[0], cObjVertex[1], cObjVertex[2]);
 
+                // az elso harom csucs lesz a fallback
                 var fallbackNormal = Vector3D.Normalize(Vector3D.Cross(b - a, c - a));
 
                 // process 3 vertices
