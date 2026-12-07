@@ -24,6 +24,7 @@ namespace Szeminarium1_24_02_17_2
         private static uint program;
 
         private static GlObject satellite;
+        private static GlObject colladaModel;
 
         private static GlObject table;
 
@@ -243,9 +244,8 @@ namespace Szeminarium1_24_02_17_2
             SetViewerPosition();
             SetShininess();
 
-            DrawPulsingSatellite();
-
-            DrawRevolvingCube();
+           //DrawPulsingSatellite();
+            DrawColladaModel();
 
             //ImGuiNET.ImGui.ShowDemoWindow();
             ImGuiNET.ImGui.Begin("Lighting properties",
@@ -383,6 +383,9 @@ namespace Szeminarium1_24_02_17_2
             float[] face5Color = [0.0f, 1.0f, 1.0f, 1.0f];
             float[] face6Color = [1.0f, 1.0f, 0.0f, 1.0f];
 
+            colladaModel = ColladaResourceReader.CreateFromResource(Gl, "Szeminarium1_24_02_17_2.Resources.cube.dae",
+            face2Color);
+
             satellite = ObjResourceReader.CreateSatelliteWithColor(Gl, face1Color);
 
             float[] tableColor = [System.Drawing.Color.Azure.R/256f,
@@ -394,6 +397,14 @@ namespace Szeminarium1_24_02_17_2
             glCubeRotating = GlCube.CreateCubeWithFaceColors(Gl, face1Color, face2Color, face3Color, face4Color, face5Color, face6Color);
         }
 
+        private static unsafe void DrawColladaModel()
+        {
+            var modelMatrix = Matrix4X4.CreateTranslation(2f, 0f, 0f);
+            SetModelMatrix(modelMatrix);
+            Gl.BindVertexArray(colladaModel.Vao);
+            Gl.DrawElements(GLEnum.Triangles, colladaModel.IndexArrayLength, GLEnum.UnsignedInt, null);
+            Gl.BindVertexArray(0);
+        }
 
 
         private static void Window_Closing()
