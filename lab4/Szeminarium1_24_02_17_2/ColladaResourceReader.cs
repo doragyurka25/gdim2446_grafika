@@ -31,30 +31,34 @@ namespace Szeminarium1_24_02_17_2
         private static Matrix4X4<float> ReadTransform(XmlDocument doc, XmlNamespaceManager ns)
         {
             Matrix4X4<float> m = Matrix4X4<float>.Identity;
-            XmlNode? node = doc.SelectSingleNode("//c:library_visual_scenes/c:visual_scene/c:node", ns);
+            XmlNode? node = doc.SelectSingleNode("//c:library_visual_scenes/c:visual_scene/c:node", ns); //megkeressuk
             if(node == null)
             {
                 return m;
             }
 
+            //vegigmegyek egy <node> osszes gyereken
             foreach(XmlNode child in node.ChildNodes)
             {
                 float[] v = ParseFloatArray(child.InnerText);
 
+                //a szoveget atalakitja egy float tombbe
                 if(child.LocalName == "matrix" && v.Length >= 16)
                 {
+                    //a COLLADA fajlban sorfolytonosan van a matrix, ezert fel kell epiteni egy 4X4-es matrixot
                     var rowMajor = new Matrix4X4<float>(
                         v[0], v[1], v[2], v[3],
                         v[4], v[5], v[6], v[7],
                         v[8], v[9], v[10], v[11],
                         v[12], v[13], v[14], v[15]);
+                        //a transzformalassal pedig opengl megfelelo 4X4es matrixot csinalok
                     m = Matrix4X4.Transpose(rowMajor) * m;
                 } 
-                else if (child.LocalName == "translate" && v.Length >= 3)
+                else if (child.LocalName == "translate" && v.Length >= 3) //eltolasi matrixot keszitek
                     m = Matrix4X4.CreateTranslation(v[0], v[1], v[2]) * m;
-                else if (child.LocalName == "scale" && v.Length >= 3)
+                else if (child.LocalName == "scale" && v.Length >= 3)// skalazasi matrix
                     m = Matrix4X4.CreateScale(v[0], v[1], v[2]) * m;
-                 else if (child.LocalName == "rotate" && v.Length >= 4)
+                 else if (child.LocalName == "rotate" && v.Length >= 4) // elforhatasi matrix
                     m = Matrix4X4.CreateFromAxisAngle(Vector3D.Normalize(new Vector3D<float>(v[0], v[1], v[2])), Scalar.DegreesToRadians(v[3])) * m;
             }
 
