@@ -2,11 +2,19 @@ using Silk.NET.Maths;
 
 namespace GrafikaSzemi
 {
+    internal class Swimmer
+    {
+        public Vector3D<float> Position;
+        public float Direction;
+        public float Phase;
+        public float Heading;
+    }
     internal class Segment
     {
         public int Index;
         public bool Ice;
 
+        public List<Swimmer> Fish = new();
         public float CenterZ => -(Index + 0.5f) * GameModel.SegmentLength;
     }
 
@@ -17,12 +25,17 @@ namespace GrafikaSzemi
 
         private readonly Random random = new();
         private float sidewaysSpeed;
+         public const int WinScore = 15;
+
+        private float sealCooldown = 1; 
 
         public Vector3D<float> Penguin { get; private set; }
         public float PenguinYaw { get; private set; }
         public float Speed { get; private set; } = 7;
+        public int Score { get; private set; }
         public double Time { get; private set; }
         public bool Paused { get; set; }
+         public Swimmer Seal { get; private set; }
         public List<Segment> Segments { get; } = new();
 
         public GameModel()
@@ -38,6 +51,16 @@ namespace GrafikaSzemi
             var segment = new Segment { Index = index, Ice = index % 3 == 2 };
             float start = -index * SegmentLength;
 
+            if (segment.Ice)
+            {
+                for (int i = 0; i < 14; ++i)
+                    segment.Fish.Add(new Swimmer
+                    {
+                        Position = new(Between(-HalfWidth, HalfWidth), -1.2f, start - Between(2, SegmentLength - 2)),
+                        Direction = i % 2 == 0 ? 1 : -1,
+                        Phase = Between(0, 6)
+                    });
+            }
             return segment;
         }
 
@@ -69,6 +92,55 @@ namespace GrafikaSzemi
             float x = Math.Clamp(Penguin.X + sidewaysSpeed * deltaTime, -HalfWidth, HalfWidth);
             Penguin = new(x, 0, Penguin.Z - Speed * deltaTime);
             UpdateSegments();
+
+            UpdateSeal(deltaTime);
+            UpdateFish(deltaTime);
+        }
+
+        private void UpdateSeal(float deltaTime)
+        {
+            if (Seal != null)
+            {
+                Seal.Position.X += 6 * deltaTime;
+                if (Seal.Position.X > 16)
+                {
+                    Seal = null;
+                    sealCooldown = 2;
+                }
+                return;
+            }
+
+            sealCooldown -= deltaTime;
+            var ice = Segments.FirstOrDefault(s => s.Ice && Math.Abs(s.CenterZ - Penguin.Z) < 35);
+            if (sealCooldown <= 0 && ice != null)
+                Seal = new Swimmer { Position = new(-16, -1.4f, ice.CenterZ + Between(-6, 6)) };
+        }
+
+        private void UpdateFish(float deltaTime)
+        {
+            foreach (var segment in Segments)
+            {
+                foreach (var fish in segment.Fish)
+                {
+                    var velocity = new Vector3D<float>(fish.Direction * 2, 0, (float)Math.Sin(Time * 2 + fish.Phase));
+
+                    // a halak szetusznak a fokatol
+                    if (Seal != null && Vector3D.Distance(fish.Position, Seal.Position) < 6)
+                        velocity = Vector3D.Normalize(fish.Position - Seal.Position) * 8;
+
+                    velocity.Y = 0;
+                    fish.Position += velocity * deltaTime;
+                    fish.Position.X = Math.Clamp(fish.Position.X, -HalfWidth - 1, HalfWidth + 1);
+                    fish.Position.Z = Math.Clamp(fish.Position.Z, segment.CenterZ - 14, segment.CenterZ + 14);
+                    if (Math.Abs(fish.Position.X) >= HalfWidth)
+                        fish.Direction = -Math.Sign(fish.Position.X);
+                    fish.Heading = (float)Math.Atan2(-velocity.Z, velocity.X);
+                }
+            }
+        }
+        private bool Touches(Vector3D<float> item, float rangeX, float rangeZ)
+        {
+            return Math.Abs(item.X - Penguin.X) < rangeX && Math.Abs(item.Z - Penguin.Z) < rangeZ;
         }
     }
 }
