@@ -14,7 +14,7 @@
             private static GameModel game;
             private static CameraDescriptor cameraDescriptor;
 
-            private static GlObject penguin, skybox, snow, ice, water, fish, seal;
+            private static GlObject penguin, skybox, snow, ice, water, fish,goldFish,seal;
 
             private static IWindow glWindow;
             private static GL Gl;
@@ -63,6 +63,7 @@
                 ice = GlObject.CreateSquare(Gl, 0.6f, 0.85f, 1f, 0.4f);
                 water = GlObject.CreateSquare(Gl, 0.03f, 0.15f, 0.3f);
                 fish = ObjectResourceReader.CreateObjectFromResource(Gl, "fish.obj", 1.3f, yaw: 141.6f, textureName: "fish.png");
+                goldFish = ObjectResourceReader.CreateObjectFromResource(Gl, "fish.obj",1.2f, yaw: 141.6f, color: new Vector3D<float>(1f, 0.75f, 0f));
                 seal = ObjectResourceReader.CreateObjectFromResource(Gl, "seal.obj", 3.8f);
 
                 SetUpGlProgramAndShaders();
@@ -189,8 +190,11 @@
                     foreach (float side in new[] { -19.5f, 19.5f })
                         Draw(snow, new(21, 1, Length), new(side, 0, segment.CenterZ));
 
+                foreach (var c in segment.Collectibles)
+                    Draw(goldFish, new(1, 1, 1), c, (float)game.Time * 2);
+
                 foreach (var f in segment.Fish)
-                Draw(fish, new(1, 1, 1), f.Position, f.Heading);
+                    Draw(fish, new(1, 1, 1), f.Position, f.Heading);
             }
 
             private static void DrawIce()

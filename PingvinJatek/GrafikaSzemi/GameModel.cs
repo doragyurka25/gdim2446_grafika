@@ -15,6 +15,7 @@ namespace GrafikaSzemi
         public bool Ice;
 
         public List<Swimmer> Fish = new();
+        public List<Vector3D<float>> Collectibles = new();
         public float CenterZ => -(Index + 0.5f) * GameModel.SegmentLength;
     }
 
@@ -61,6 +62,13 @@ namespace GrafikaSzemi
                         Phase = Between(0, 6)
                     });
             }
+            else if(index > 0)
+            {
+                for (int i = 0; i < 4; ++i)
+                {
+                    segment.Collectibles.Add(new(Between(-6, 6), 0.6f, start - 7.5f - i * 7));
+                }
+            }
             return segment;
         }
 
@@ -95,6 +103,7 @@ namespace GrafikaSzemi
 
             UpdateSeal(deltaTime);
             UpdateFish(deltaTime);
+            CheckCollisions();
         }
 
         private void UpdateSeal(float deltaTime)
@@ -141,6 +150,14 @@ namespace GrafikaSzemi
         private bool Touches(Vector3D<float> item, float rangeX, float rangeZ)
         {
             return Math.Abs(item.X - Penguin.X) < rangeX && Math.Abs(item.Z - Penguin.Z) < rangeZ;
+        }
+
+        private void CheckCollisions()
+        {
+            foreach (var segment in Segments)
+            {
+                Score += segment.Collectibles.RemoveAll(c => Touches(c, 1f, 1.1f));
+            }
         }
     }
 }
