@@ -1,230 +1,273 @@
-using Silk.NET.Maths;
-using Silk.NET.OpenGL;
-using Silk.NET.Windowing;
-using System.Numerics;
-using System.Reflection;
+    using Silk.NET.Maths;
+    using Silk.NET.Input;
+    using Silk.NET.OpenGL;
+    using Silk.NET.Windowing;
+    using System.Numerics;
+    using System.Reflection;
 
-namespace GrafikaSzemi
-{
-    internal class Program
+    namespace GrafikaSzemi
     {
-        private static GameModel game;
-        private static CameraDescriptor cameraDescriptor;
-
-        private static GlObject skybox, snow, ice, water;
-
-        private static IWindow glWindow;
-        private static GL Gl;
-
-        private static float LightIntensity = 1;
-        private static float Shininess = 50;
-        private static uint program;
-
-        static void Main(string[] args)
+        internal class Program
         {
-            WindowOptions options = WindowOptions.Default;
-            options.Title = "Pingvin csuszas";
-            options.Size = new Vector2D<int>(1024, 768);
+            private static GameModel game;
+            private static CameraDescriptor cameraDescriptor;
 
-            glWindow = Window.Create(options);
-            glWindow.Load += GlWindow_Load;
-            glWindow.Update += GlWindow_Update;
-            glWindow.Render += GlWindow_Render;
-            glWindow.Closing += GlWindow_Closing;
-            glWindow.Run();
-        }
+            private static GlObject penguin, skybox, snow, ice, water;
 
-        private static string GetEmbeddedResourceString(string resourceName)
-        {
-            using var resStream = Assembly.GetExecutingAssembly().GetManifestResourceStream("GrafikaSzemi." + resourceName);
-            using var reader = new StreamReader(resStream);
-            return reader.ReadToEnd();
-        }
+            private static IWindow glWindow;
+            private static GL Gl;
 
-        private static void GlWindow_Load()
-        {
-            game = new GameModel();
-            cameraDescriptor = new CameraDescriptor();
-
-            Gl = glWindow.CreateOpenGL();
-
-            skybox = GlObject.CreateSkyBox(Gl);
-            snow = GlObject.CreateSquare(Gl, 0.9f, 0.93f, 0.97f);
-            ice = GlObject.CreateSquare(Gl, 0.6f, 0.85f, 1f, 0.4f);
-            water = GlObject.CreateSquare(Gl, 0.03f, 0.15f, 0.3f);
-
-            SetUpGlProgramAndShaders();
-
-            Gl.ClearColor(System.Drawing.Color.White);
-
-            glWindow.FramebufferResize += s => Gl.Viewport(s);
-        }
-
-        private static uint CompileShader(ShaderType type, string resourceName)
-        {
-            uint shader = Gl.CreateShader(type);
-            Gl.ShaderSource(shader, GetEmbeddedResourceString(resourceName));
-            Gl.CompileShader(shader);
-            Gl.GetShader(shader, ShaderParameterName.CompileStatus, out int status);
-            if (status != (int)GLEnum.True)
-                throw new Exception(resourceName + " failed to compile: " + Gl.GetShaderInfoLog(shader));
-            return shader;
-        }
-
-        private static void SetUpGlProgramAndShaders()
-        {
-            uint vshader = CompileShader(ShaderType.VertexShader, "Shaders.VertexShader.vert");
-            uint fshader = CompileShader(ShaderType.FragmentShader, "Shaders.FragmentShader.frag");
-
-            program = Gl.CreateProgram();
-            Gl.AttachShader(program, vshader);
-            Gl.AttachShader(program, fshader);
-            Gl.LinkProgram(program);
-            Gl.DetachShader(program, vshader);
-            Gl.DetachShader(program, fshader);
-            Gl.DeleteShader(vshader);
-            Gl.DeleteShader(fshader);
-
-            Gl.GetProgram(program, GLEnum.LinkStatus, out var linkStatus);
-            if (linkStatus == 0)
-                throw new Exception("Error linking shader " + Gl.GetProgramInfoLog(program));
-        }
-
-        private static void GlWindow_Update(double deltaTime)
-        {
-            cameraDescriptor.Follow(game.Penguin);
-        }
-
-        private static void GlWindow_Render(double deltaTime)
-        {
-            // ImGui valtoztatja az allapotot ezert minden rendernel meghivom
-            Gl.Enable(EnableCap.DepthTest);
-            Gl.DepthFunc(DepthFunction.Lequal);
-            Gl.Disable(EnableCap.CullFace);
-            Gl.Disable(EnableCap.Blend);
-            Gl.DepthMask(true);
-            Gl.Viewport(glWindow.FramebufferSize);
-            Gl.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
-            Gl.UseProgram(program);
-
-            SetViewMatrix();
-            SetProjectionMatrix();
-
-            var p = game.Penguin;
-            var camera = cameraDescriptor.Position;
-            SetUniform3(new Vector3(1, 1, 1) * LightIntensity, "uLightColor");
-            SetUniform3(new Vector3(20, 60, p.Z + 20), "uLightPosition");
-            SetUniform3(new Vector3(camera.X, camera.Y, camera.Z), "uViewPos");
-            Gl.Uniform1(Gl.GetUniformLocation(program, "uShininess"), Shininess);
-
-            foreach (var segment in game.Segments)
-                DrawSegment(segment);
-
-            DrawSkybox();
-            DrawIce();
-        }
-
-        private static void DrawSegment(Segment segment)
-        {
-            const float Length = GameModel.SegmentLength;
-            Draw(water, new(60, 1, Length), new(0, -2.5f, segment.CenterZ));
-            if (!segment.Ice)
-                Draw(snow, new(60, 1, Length), new(0, 0, segment.CenterZ));
-            else
-                // snow banks next to the ice
-                foreach (float side in new[] { -19.5f, 19.5f })
-                    Draw(snow, new(21, 1, Length), new(side, 0, segment.CenterZ));
-        }
-
-        private static void DrawIce()
-        {
-            Gl.Enable(EnableCap.Blend);
-            Gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
-            Gl.DepthMask(false);
-            foreach (var segment in game.Segments.Where(s => s.Ice))
-                Draw(ice, new(2 * GameModel.HalfWidth + 2, 1, GameModel.SegmentLength), new(0, 0, segment.CenterZ));
-            Gl.DepthMask(true);
-        }
-
-        private static void DrawSkybox()
-        {
-            Gl.Uniform1(Gl.GetUniformLocation(program, "isSkybox"), 1);
-            SetModelMatrix(Matrix4X4.CreateTranslation(cameraDescriptor.Position));
-            Gl.Uniform1(Gl.GetUniformLocation(program, "uTexture"), 0);
-            Gl.ActiveTexture(TextureUnit.Texture0);
-            Gl.BindTexture(TextureTarget.Texture2D, skybox.texture.Value);
-            skybox.Draw();
-            Gl.Uniform1(Gl.GetUniformLocation(program, "isSkybox"), 0);
-        }
-
-        private static void Draw(GlObject glObject, Vector3D<float> scale, Vector3D<float> position, float rotationY = 0)
-        {
-            SetModelMatrix(Matrix4X4.CreateScale(scale.X, scale.Y, scale.Z) * Matrix4X4.CreateRotationY(rotationY) * Matrix4X4.CreateTranslation(position));
-            if (glObject.texture.HasValue)
+            private static float LightIntensity = 1;
+            private static float Shininess = 50;
+            private static uint program;
+            private static IInputContext inputContext;
+            static void Main(string[] args)
             {
-                Gl.Uniform1(Gl.GetUniformLocation(program, "uUseTexture"), 1);
-                Gl.BindTexture(TextureTarget.Texture2D, glObject.texture.Value);
+                WindowOptions options = WindowOptions.Default;
+                options.Title = "Pingvin csuszas";
+                options.Size = new Vector2D<int>(1024, 768);
+
+                glWindow = Window.Create(options);
+                glWindow.Load += GlWindow_Load;
+                glWindow.Update += GlWindow_Update;
+                glWindow.Render += GlWindow_Render;
+                glWindow.Closing += GlWindow_Closing;
+                glWindow.Run();
             }
-            glObject.Draw();
-            Gl.Uniform1(Gl.GetUniformLocation(program, "uUseTexture"), 0);
-        }
 
-        private static int GetLocation(string name)
-        {
-            int location = Gl.GetUniformLocation(program, name);
-            if (location == -1)
-                throw new Exception($"{name} uniform not found on shader.");
-            return location;
-        }
+            private static string GetEmbeddedResourceString(string resourceName)
+            {
+                using var resStream = Assembly.GetExecutingAssembly().GetManifestResourceStream("GrafikaSzemi." + resourceName);
+                using var reader = new StreamReader(resStream);
+                return reader.ReadToEnd();
+            }
 
-        private static void SetUniform3(Vector3 value, string name)
-        {
-            Gl.Uniform3(GetLocation(name), value);
-            CheckError();
-        }
+            private static void GlWindow_Load()
+            {
+                game = new GameModel();
+                cameraDescriptor = new CameraDescriptor();
 
-        private static unsafe void SetModelMatrix(Matrix4X4<float> modelMatrix)
-        {
-            Gl.UniformMatrix4(GetLocation("uModel"), 1, false, (float*)&modelMatrix);
+                Gl = glWindow.CreateOpenGL();
+                inputContext = glWindow.CreateInput();
+                foreach (var kp in inputContext.Keyboards)
+                    kp.KeyDown += Kp_KeyDown;
 
-            var withoutTranslation = modelMatrix;
-            withoutTranslation.M41 = 0;
-            withoutTranslation.M42 = 0;
-            withoutTranslation.M43 = 0;
-            withoutTranslation.M44 = 1;
-            Matrix4X4.Invert<float>(withoutTranslation, out var modelInverse);
-            var normalMatrix = new Matrix3X3<float>(Matrix4X4.Transpose(modelInverse));
 
-            Gl.UniformMatrix3(GetLocation("uNormal"), 1, false, (float*)&normalMatrix);
-            CheckError();
-        }
+                penguin = ObjectResourceReader.CreateObjectFromResource(Gl, "penguin.obj", 2.3f, yaw: 90, roll: -16, onGround: true);
+                skybox = GlObject.CreateSkyBox(Gl);
+                snow = GlObject.CreateSquare(Gl, 0.9f, 0.93f, 0.97f);
+                ice = GlObject.CreateSquare(Gl, 0.6f, 0.85f, 1f, 0.4f);
+                water = GlObject.CreateSquare(Gl, 0.03f, 0.15f, 0.3f);
 
-        private static unsafe void SetViewMatrix()
-        {
-            var viewMatrix = Matrix4X4.CreateLookAt(cameraDescriptor.Position, cameraDescriptor.Target, cameraDescriptor.UpVector);
-            Gl.UniformMatrix4(GetLocation("uView"), 1, false, (float*)&viewMatrix);
-            CheckError();
-        }
+                SetUpGlProgramAndShaders();
 
-        private static unsafe void SetProjectionMatrix()
-        {
-            var size = glWindow.FramebufferSize;
-            var projectionMatrix = Matrix4X4.CreatePerspectiveFieldOfView<float>((float)(Math.PI / 3), size.X / (float)Math.Max(1, size.Y), 0.1f, 200);
-            Gl.UniformMatrix4(GetLocation("uProjection"), 1, false, (float*)&projectionMatrix);
-            CheckError();
-        }
+                Gl.ClearColor(System.Drawing.Color.White);
 
-        public static void CheckError()
-        {
-            var error = (Silk.NET.OpenGL.ErrorCode)Gl.GetError();
-            if (error != Silk.NET.OpenGL.ErrorCode.NoError)
-                throw new Exception("GL.GetError() returned " + error);
-        }
+                glWindow.FramebufferResize += s => Gl.Viewport(s);
+            }
 
-        private static void GlWindow_Closing()
-        {
-            foreach (var glObject in new[] { skybox, snow, ice, water })
-                glObject.Dispose();
+            private static uint CompileShader(ShaderType type, string resourceName)
+            {
+                uint shader = Gl.CreateShader(type);
+                Gl.ShaderSource(shader, GetEmbeddedResourceString(resourceName));
+                Gl.CompileShader(shader);
+                Gl.GetShader(shader, ShaderParameterName.CompileStatus, out int status);
+                if (status != (int)GLEnum.True)
+                    throw new Exception(resourceName + " failed to compile: " + Gl.GetShaderInfoLog(shader));
+                return shader;
+            }
+
+            private static void SetUpGlProgramAndShaders()
+            {
+                uint vshader = CompileShader(ShaderType.VertexShader, "Shaders.VertexShader.vert");
+                uint fshader = CompileShader(ShaderType.FragmentShader, "Shaders.FragmentShader.frag");
+
+                program = Gl.CreateProgram();
+                Gl.AttachShader(program, vshader);
+                Gl.AttachShader(program, fshader);
+                Gl.LinkProgram(program);
+                Gl.DetachShader(program, vshader);
+                Gl.DetachShader(program, fshader);
+                Gl.DeleteShader(vshader);
+                Gl.DeleteShader(fshader);
+
+                Gl.GetProgram(program, GLEnum.LinkStatus, out var linkStatus);
+                if (linkStatus == 0)
+                    throw new Exception("Error linking shader " + Gl.GetProgramInfoLog(program));
+            }
+
+        private static void Kp_KeyDown(IKeyboard keyboard, Key key, int arg3)
+            {
+                switch (key)
+                {
+                    case Key.C:
+                        cameraDescriptor.TopView = !cameraDescriptor.TopView;
+                        break;
+                    case Key.U:
+                        cameraDescriptor.ChangePitch(1);
+                        break;
+                    case Key.J:
+                        cameraDescriptor.ChangePitch(-1);
+                        break;
+                    case Key.I:
+                        cameraDescriptor.ChangeDistance(1 / 1.1);
+                        break;
+                    case Key.K:
+                        cameraDescriptor.ChangeDistance(1.1);
+                        break;
+                    case Key.Space:
+                        game.Paused = !game.Paused;
+                        break;
+                    case Key.R:
+                        game = new GameModel();
+                        break;
+                }
+            }
+            private static int Axis(Key negative, Key positive)
+            {
+                var keyboard = inputContext.Keyboards[0];
+                return (keyboard.IsKeyPressed(positive) ? 1 : 0) - (keyboard.IsKeyPressed(negative) ? 1 : 0);
+            }
+
+            private static void GlWindow_Update(double deltaTime)
+            {
+                float step = (float)Math.Min(deltaTime, 0.05);
+                game.AdvanceTime(step, Axis(Key.Left, Key.Right), Axis(Key.Down, Key.Up));
+                cameraDescriptor.Follow(game.Penguin);
+            }
+
+            private static void GlWindow_Render(double deltaTime)
+            {
+                // ImGui valtoztatja az allapotot ezert minden rendernel meghivom
+                Gl.Enable(EnableCap.DepthTest);
+                Gl.DepthFunc(DepthFunction.Lequal);
+                Gl.Disable(EnableCap.CullFace);
+                Gl.Disable(EnableCap.Blend);
+                Gl.DepthMask(true);
+                Gl.Viewport(glWindow.FramebufferSize);
+                Gl.Clear(ClearBufferMask.ColorBufferBit | ClearBufferMask.DepthBufferBit);
+                Gl.UseProgram(program);
+
+                SetViewMatrix();
+                SetProjectionMatrix();
+
+                var p = game.Penguin;
+                var camera = cameraDescriptor.Position;
+                SetUniform3(new Vector3(1, 1, 1) * LightIntensity, "uLightColor");
+                SetUniform3(new Vector3(20, 60, p.Z + 20), "uLightPosition");
+                SetUniform3(new Vector3(camera.X, camera.Y, camera.Z), "uViewPos");
+                Gl.Uniform1(Gl.GetUniformLocation(program, "uShininess"), Shininess);
+
+                foreach (var segment in game.Segments)
+                    DrawSegment(segment);
+
+                    Draw(penguin, new(1, 1, 1), p, game.PenguinYaw);
+
+                DrawSkybox();
+                DrawIce();
+            }
+
+            private static void DrawSegment(Segment segment)
+            {
+                const float Length = GameModel.SegmentLength;
+                Draw(water, new(60, 1, Length), new(0, -2.5f, segment.CenterZ));
+                if (!segment.Ice)
+                    Draw(snow, new(60, 1, Length), new(0, 0, segment.CenterZ));
+                else
+                    // snow banks next to the ice
+                    foreach (float side in new[] { -19.5f, 19.5f })
+                        Draw(snow, new(21, 1, Length), new(side, 0, segment.CenterZ));
+            }
+
+            private static void DrawIce()
+            {
+                Gl.Enable(EnableCap.Blend);
+                Gl.BlendFunc(BlendingFactor.SrcAlpha, BlendingFactor.OneMinusSrcAlpha);
+                Gl.DepthMask(false);
+                foreach (var segment in game.Segments.Where(s => s.Ice))
+                    Draw(ice, new(2 * GameModel.HalfWidth + 2, 1, GameModel.SegmentLength), new(0, 0, segment.CenterZ));
+                Gl.DepthMask(true);
+            }
+
+            private static void DrawSkybox()
+            {
+                Gl.Uniform1(Gl.GetUniformLocation(program, "isSkybox"), 1);
+                SetModelMatrix(Matrix4X4.CreateTranslation(cameraDescriptor.Position));
+                Gl.Uniform1(Gl.GetUniformLocation(program, "uTexture"), 0);
+                Gl.ActiveTexture(TextureUnit.Texture0);
+                Gl.BindTexture(TextureTarget.Texture2D, skybox.texture.Value);
+                skybox.Draw();
+                Gl.Uniform1(Gl.GetUniformLocation(program, "isSkybox"), 0);
+            }
+
+            private static void Draw(GlObject glObject, Vector3D<float> scale, Vector3D<float> position, float rotationY = 0)
+            {
+                SetModelMatrix(Matrix4X4.CreateScale(scale.X, scale.Y, scale.Z) * Matrix4X4.CreateRotationY(rotationY) * Matrix4X4.CreateTranslation(position));
+                if (glObject.texture.HasValue)
+                {
+                    Gl.Uniform1(Gl.GetUniformLocation(program, "uUseTexture"), 1);
+                    Gl.BindTexture(TextureTarget.Texture2D, glObject.texture.Value);
+                }
+                glObject.Draw();
+                Gl.Uniform1(Gl.GetUniformLocation(program, "uUseTexture"), 0);
+            }
+
+            private static int GetLocation(string name)
+            {
+                int location = Gl.GetUniformLocation(program, name);
+                if (location == -1)
+                    throw new Exception($"{name} uniform not found on shader.");
+                return location;
+            }
+
+            private static void SetUniform3(Vector3 value, string name)
+            {
+                Gl.Uniform3(GetLocation(name), value);
+                CheckError();
+            }
+
+            private static unsafe void SetModelMatrix(Matrix4X4<float> modelMatrix)
+            {
+                Gl.UniformMatrix4(GetLocation("uModel"), 1, false, (float*)&modelMatrix);
+
+                var withoutTranslation = modelMatrix;
+                withoutTranslation.M41 = 0;
+                withoutTranslation.M42 = 0;
+                withoutTranslation.M43 = 0;
+                withoutTranslation.M44 = 1;
+                Matrix4X4.Invert<float>(withoutTranslation, out var modelInverse);
+                var normalMatrix = new Matrix3X3<float>(Matrix4X4.Transpose(modelInverse));
+
+                Gl.UniformMatrix3(GetLocation("uNormal"), 1, false, (float*)&normalMatrix);
+                CheckError();
+            }
+
+            private static unsafe void SetViewMatrix()
+            {
+                var viewMatrix = Matrix4X4.CreateLookAt(cameraDescriptor.Position, cameraDescriptor.Target, cameraDescriptor.UpVector);
+                Gl.UniformMatrix4(GetLocation("uView"), 1, false, (float*)&viewMatrix);
+                CheckError();
+            }
+
+            private static unsafe void SetProjectionMatrix()
+            {
+                var size = glWindow.FramebufferSize;
+                var projectionMatrix = Matrix4X4.CreatePerspectiveFieldOfView<float>((float)(Math.PI / 3), size.X / (float)Math.Max(1, size.Y), 0.1f, 200);
+                Gl.UniformMatrix4(GetLocation("uProjection"), 1, false, (float*)&projectionMatrix);
+                CheckError();
+            }
+
+            public static void CheckError()
+            {
+                var error = (Silk.NET.OpenGL.ErrorCode)Gl.GetError();
+                if (error != Silk.NET.OpenGL.ErrorCode.NoError)
+                    throw new Exception("GL.GetError() returned " + error);
+            }
+
+            private static void GlWindow_Closing()
+            {
+                foreach (var glObject in new[] { skybox, snow, ice, water })
+                    glObject.Dispose();
+            }
         }
     }
-}

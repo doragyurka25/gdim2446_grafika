@@ -16,8 +16,13 @@ namespace GrafikaSzemi
         public const float HalfWidth = 8;
 
         private readonly Random random = new();
+        private float sidewaysSpeed;
 
         public Vector3D<float> Penguin { get; private set; }
+        public float PenguinYaw { get; private set; }
+        public float Speed { get; private set; } = 7;
+        public double Time { get; private set; }
+        public bool Paused { get; set; }
         public List<Segment> Segments { get; } = new();
 
         public GameModel()
@@ -43,6 +48,27 @@ namespace GrafikaSzemi
             for (int i = Math.Max(0, current - 1); i <= current + 4; ++i)
                 if (!Segments.Any(s => s.Index == i))
                     Segments.Add(CreateSegment(i));
+        }
+
+                                     //bal/jobb      fekez, gyorsul
+       internal void AdvanceTime(float deltaTime, int steer, int throttle)
+        {
+            if (Paused)
+                return;
+
+            Time += deltaTime;
+
+            var current = Segments.First(s => s.Index == (int)(-Penguin.Z / SegmentLength));
+
+            // a jegen csuszik, a szarazon koveti a kontrollokat
+            float grip = current.Ice ? 1.5f : 8;
+            sidewaysSpeed += (steer * 7 - sidewaysSpeed) * Math.Min(1, grip * deltaTime);
+            Speed = Math.Clamp(Speed + throttle * 5 * deltaTime, 4, 13);
+            PenguinYaw = -sidewaysSpeed * 0.06f;
+
+            float x = Math.Clamp(Penguin.X + sidewaysSpeed * deltaTime, -HalfWidth, HalfWidth);
+            Penguin = new(x, 0, Penguin.Z - Speed * deltaTime);
+            UpdateSegments();
         }
     }
 }
