@@ -14,7 +14,7 @@
             private static GameModel game;
             private static CameraDescriptor cameraDescriptor;
 
-            private static GlObject penguin, skybox, snow, ice, water, fish,goldFish,seal;
+            private static GlObject penguin, skybox, snow, ice, water,iceCube,snowBall, fish,goldFish,seal;
 
             private static IWindow glWindow;
             private static GL Gl;
@@ -65,6 +65,8 @@
                 fish = ObjectResourceReader.CreateObjectFromResource(Gl, "fish.obj", 1.3f, yaw: 141.6f, textureName: "fish.png");
                 goldFish = ObjectResourceReader.CreateObjectFromResource(Gl, "fish.obj",1.2f, yaw: 141.6f, color: new Vector3D<float>(1f, 0.75f, 0f));
                 seal = ObjectResourceReader.CreateObjectFromResource(Gl, "seal.obj", 3.8f);
+                iceCube = ObjectResourceReader.CreateObjectFromResource(Gl, "ice_cube_texture.obj", 1.7f, onGround: true, textureName: "ice.png");
+                snowBall = ObjectResourceReader.CreateObjectFromResource(Gl, "snow_material.obj", 1.7f, onGround: true, textureName: "snowball.png");
 
                 SetUpGlProgramAndShaders();
 
@@ -172,6 +174,8 @@
                 if (game.Seal != null)
                     Draw(seal, new(1, 1, 1), game.Seal.Position);
                     
+                //a pingvin vibral egyet ha utkozik valamivel
+                if (game.Invulnerable <= 0 || (int)(game.Invulnerable * 10) % 2 == 0)
                     Draw(penguin, new(1, 1, 1), p, game.PenguinYaw);
 
                 DrawSkybox();
@@ -189,6 +193,9 @@
                     // snow banks next to the ice
                     foreach (float side in new[] { -19.5f, 19.5f })
                         Draw(snow, new(21, 1, Length), new(side, 0, segment.CenterZ));
+
+                foreach (var o in segment.Obstacles)
+                    Draw(o.IceCube ? iceCube : snowBall, new(1, 1, 1), o.Position, o.Yaw);
 
                 foreach (var c in segment.Collectibles)
                     Draw(goldFish, new(1, 1, 1), c, (float)game.Time * 2);

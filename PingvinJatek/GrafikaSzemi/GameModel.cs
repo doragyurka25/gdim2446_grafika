@@ -9,11 +9,14 @@ namespace GrafikaSzemi
         public float Phase;
         public float Heading;
     }
+
+    internal record Obstacle(Vector3D<float> Position, bool IceCube, float Yaw);
+
     internal class Segment
     {
         public int Index;
         public bool Ice;
-
+        public List<Obstacle> Obstacles = new();
         public List<Swimmer> Fish = new();
         public List<Vector3D<float>> Collectibles = new();
         public float CenterZ => -(Index + 0.5f) * GameModel.SegmentLength;
@@ -23,7 +26,7 @@ namespace GrafikaSzemi
     {
         public const float SegmentLength = 30;
         public const float HalfWidth = 8;
-
+        public const int MaxHealth = 3;
         private readonly Random random = new();
         private float sidewaysSpeed;
          public const int WinScore = 15;
@@ -33,7 +36,9 @@ namespace GrafikaSzemi
         public Vector3D<float> Penguin { get; private set; }
         public float PenguinYaw { get; private set; }
         public float Speed { get; private set; } = 7;
-        public int Score { get; private set; }
+        public int Health { get; private set; } = MaxHealth;
+        public int Score { get; private set; }        
+        public float Invulnerable { get; private set; }
         public double Time { get; private set; }
         public bool Paused { get; set; }
          public Swimmer Seal { get; private set; }
@@ -66,6 +71,7 @@ namespace GrafikaSzemi
             {
                 for (int i = 0; i < 4; ++i)
                 {
+                    segment.Obstacles.Add(new(new(Between(-7, 7), 0, start - 4 - i * 7), random.Next(2) == 0, Between(0, 6.28f)));
                     segment.Collectibles.Add(new(Between(-6, 6), 0.6f, start - 7.5f - i * 7));
                 }
             }
@@ -88,7 +94,7 @@ namespace GrafikaSzemi
                 return;
 
             Time += deltaTime;
-
+            Invulnerable = Math.Max(0, Invulnerable - deltaTime);
             var current = Segments.First(s => s.Index == (int)(-Penguin.Z / SegmentLength));
 
             // a jegen csuszik, a szarazon koveti a kontrollokat
@@ -157,6 +163,13 @@ namespace GrafikaSzemi
             foreach (var segment in Segments)
             {
                 Score += segment.Collectibles.RemoveAll(c => Touches(c, 1f, 1.1f));
+
+                if (Invulnerable <= 0 && segment.Obstacles.RemoveAll(o => Touches(o.Position, 1.4f, 1.4f)) > 0)
+                {
+                    --Health;
+                    Invulnerable = 1.5f;
+                    Speed = 4;
+                }
             }
         }
     }
