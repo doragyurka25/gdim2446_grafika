@@ -12,12 +12,15 @@ namespace GrafikaSzemi
 
     internal record Obstacle(Vector3D<float> Position, bool IceCube, float Yaw);
 
+    internal record Tree(Vector3D<float> Position, float Scale, float Yaw);
     internal class Segment
     {
         public int Index;
         public bool Ice;
+        public List<Tree> Trees = new();
         public List<Obstacle> Obstacles = new();
         public List<Swimmer> Fish = new();
+        public List<Vector3D<float>> Cracks = new();
         public List<Vector3D<float>> Collectibles = new();
         public float CenterZ => -(Index + 0.5f) * GameModel.SegmentLength;
     }
@@ -43,7 +46,7 @@ namespace GrafikaSzemi
         public bool Paused { get; set; }
          public Swimmer Seal { get; private set; }
         public List<Segment> Segments { get; } = new();
-
+        public string Result { get; private set; }
         public GameModel()
         {
             UpdateSegments();
@@ -57,8 +60,14 @@ namespace GrafikaSzemi
             var segment = new Segment { Index = index, Ice = index % 3 == 2 };
             float start = -index * SegmentLength;
 
+            foreach (int side in new[] { -1, 1 })
+                for (int i = 0; i < 12; ++i)
+                    segment.Trees.Add(new(new(side * ((i % 2 == 0 ? 11 : 15) + Between(0, 3)), 0, start - i * 2.5f - Between(0, 2)),
+                        Between(0.8f, 1.5f), Between(0, 6.28f)));
             if (segment.Ice)
             {
+                for (int i = 0; i < 2; ++i)
+                    segment.Cracks.Add(new(Between(-6, 6), 0.02f, start - 9 - i * 12));
                 for (int i = 0; i < 14; ++i)
                     segment.Fish.Add(new Swimmer
                     {
@@ -90,7 +99,7 @@ namespace GrafikaSzemi
                                      //bal/jobb      fekez, gyorsul
        internal void AdvanceTime(float deltaTime, int steer, int throttle)
         {
-            if (Paused)
+            if (Paused || Result != null)
                 return;
 
             Time += deltaTime;
@@ -135,7 +144,7 @@ namespace GrafikaSzemi
         {
             foreach (var segment in Segments)
             {
-                foreach (var fish in segment.Fish)
+             foreach (var fish in segment.Fish)
                 {
                     var velocity = new Vector3D<float>(fish.Direction * 2, 0, (float)Math.Sin(Time * 2 + fish.Phase));
 
@@ -162,6 +171,8 @@ namespace GrafikaSzemi
         {
             foreach (var segment in Segments)
             {
+                if (segment.Cracks.Any(c => Touches(c, 1.4f, 0.8f)))
+                    Result = "Beleestel a repedesbe!";
                 Score += segment.Collectibles.RemoveAll(c => Touches(c, 1f, 1.1f));
 
                 if (Invulnerable <= 0 && segment.Obstacles.RemoveAll(o => Touches(o.Position, 1.4f, 1.4f)) > 0)
@@ -171,6 +182,11 @@ namespace GrafikaSzemi
                     Speed = 4;
                 }
             }
+
+            if (Health <= 0)
+                Result = "Elfogyott az eleted!";
+            else if (Result == null && Score >= WinScore)
+                Result = "Nyertel!";
         }
     }
 }

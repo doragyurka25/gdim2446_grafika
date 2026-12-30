@@ -14,7 +14,7 @@
             private static GameModel game;
             private static CameraDescriptor cameraDescriptor;
 
-            private static GlObject penguin, skybox, snow, ice, water,iceCube,snowBall, fish,goldFish,seal;
+            private static GlObject penguin, skybox, snow, ice, water,crack, iceCube,snowBall, tree, fish,goldFish,seal;
 
             private static IWindow glWindow;
             private static GL Gl;
@@ -65,9 +65,11 @@
                 fish = ObjectResourceReader.CreateObjectFromResource(Gl, "fish.obj", 1.3f, yaw: 141.6f, textureName: "fish.png");
                 goldFish = ObjectResourceReader.CreateObjectFromResource(Gl, "fish.obj",1.2f, yaw: 141.6f, color: new Vector3D<float>(1f, 0.75f, 0f));
                 seal = ObjectResourceReader.CreateObjectFromResource(Gl, "seal.obj", 3.8f);
+                tree = ObjectResourceReader.CreateObjectFromResource(Gl, "snow_trees_pack_lowpoly.obj", 3.2f, onGround: true,
+                    textureName: "tree.png", objectName: "snowtree_tree1_0", verticalCards: true);
                 iceCube = ObjectResourceReader.CreateObjectFromResource(Gl, "ice_cube_texture.obj", 1.7f, onGround: true, textureName: "ice.png");
                 snowBall = ObjectResourceReader.CreateObjectFromResource(Gl, "snow_material.obj", 1.7f, onGround: true, textureName: "snowball.png");
-
+                crack = GlObject.CreateSquare(Gl, 0.02f, 0.05f, 0.1f);
                 SetUpGlProgramAndShaders();
 
                 Gl.ClearColor(System.Drawing.Color.White);
@@ -197,6 +199,9 @@
                 foreach (var o in segment.Obstacles)
                     Draw(o.IceCube ? iceCube : snowBall, new(1, 1, 1), o.Position, o.Yaw);
 
+                foreach (var t in segment.Trees)
+                    Draw(tree, new(t.Scale, t.Scale, t.Scale), t.Position, t.Yaw);
+
                 foreach (var c in segment.Collectibles)
                     Draw(goldFish, new(1, 1, 1), c, (float)game.Time * 2);
 
@@ -212,6 +217,14 @@
                 foreach (var segment in game.Segments.Where(s => s.Ice))
                     Draw(ice, new(2 * GameModel.HalfWidth + 2, 1, GameModel.SegmentLength), new(0, 0, segment.CenterZ));
                 Gl.DepthMask(true);
+
+                foreach (var c in game.Segments.SelectMany(s => s.Cracks))
+                {
+                    // zig-zag crack
+                    for (int i = 0; i < 5; ++i)
+                        Draw(crack, new(0.8f, 1, 0.22f), c + new Vector3D<float>(-1.2f + i * 0.6f, 0, i % 2 * 0.5f - 0.25f), i % 2 == 0 ? -0.7f : 0.7f);
+                    Draw(crack, new(0.15f, 1, 1.5f), c, 0.3f);
+                }
             }
 
             private static void DrawSkybox()
@@ -253,17 +266,31 @@
 
             private static void DrawGui()
             {
-                ImGui.Begin("Allapot", ImGuiWindowFlags.AlwaysAutoResize);
-                ImGui.Text($"Ido: {game.Time:F1} s   Sebesseg: {game.Speed:F0}");
-                if (ImGui.Button(cameraDescriptor.TopView ? "Hatso nezet (C)" : "Felulnezet (C)"))
-                    cameraDescriptor.TopView = !cameraDescriptor.TopView;
-                ImGui.SliderFloat("Fenyerosseg", ref LightIntensity, 0, 1);
-                ImGui.SliderFloat("Shininess", ref Shininess, 1, 100);
-                ImGui.Text("Nyilak: iranyitas, Space: szunet, R: ujra");
-                ImGui.Text("U/J: kameraszog, I/K: tavolsag");
-                ImGui.End();
+                    ImGui.Begin("Allapot", ImGuiWindowFlags.AlwaysAutoResize);
+                    ImGui.Text($"HP: {game.Health}/{GameModel.MaxHealth}");
+                    ImGui.Text($"Halak: {game.Score}/{GameModel.WinScore}");
+                    ImGui.Text($"Ido: {game.Time:F1} s   Sebesseg: {game.Speed:F0}");
+                    if (ImGui.Button(cameraDescriptor.TopView ? "Hatso nezet (C)" : "Felulnezet (C)"))
+                        cameraDescriptor.TopView = !cameraDescriptor.TopView;
+                    ImGui.SliderFloat("Fenyerosseg", ref LightIntensity, 0, 1);
+                    ImGui.SliderFloat("Shininess", ref Shininess, 1, 100);
+                    ImGui.Text("Nyilak: iranyitas, Space: szunet, R: ujra");
+                    ImGui.Text("U/J: kameraszog, I/K: tavolsag");
+                    ImGui.End();
 
-                controller.Render();
+                    if (game.Result != null)
+                    {
+                        var size = glWindow.Size;
+                        ImGui.SetNextWindowPos(new Vector2(size.X / 2f, size.Y / 2f), ImGuiCond.Always, new Vector2(0.5f, 0.5f));
+                        ImGui.Begin("Jatek vege", ImGuiWindowFlags.AlwaysAutoResize);
+                        ImGui.Text(game.Result);
+                        ImGui.Text($"Halak: {game.Score}, ido: {game.Time:F1} s");
+                        if (ImGui.Button("Uj jatek (R)"))
+                            game = new GameModel();
+                        ImGui.End();
+                    }
+
+                    controller.Render();
             }
 
             private static unsafe void SetModelMatrix(Matrix4X4<float> modelMatrix)
