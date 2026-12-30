@@ -1,0 +1,14 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "PingvinJatek",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "${workspaceFolder}/GrafikaSzemi/bin/Debug/net8.0/GrafikaSzemi.dll",
+      "cwd": "${workspaceFolder}/GrafikaSzemi",
+      "console": "internalConsole"
+    }
+  ]
+}
