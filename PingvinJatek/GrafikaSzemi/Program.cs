@@ -1,6 +1,8 @@
+    using ImGuiNET;
     using Silk.NET.Maths;
     using Silk.NET.Input;
     using Silk.NET.OpenGL;
+    using Silk.NET.OpenGL.Extensions.ImGui;
     using Silk.NET.Windowing;
     using System.Numerics;
     using System.Reflection;
@@ -21,6 +23,7 @@
             private static float Shininess = 50;
             private static uint program;
             private static IInputContext inputContext;
+             private static ImGuiController controller = null;
             static void Main(string[] args)
             {
                 WindowOptions options = WindowOptions.Default;
@@ -52,6 +55,7 @@
                 foreach (var kp in inputContext.Keyboards)
                     kp.KeyDown += Kp_KeyDown;
 
+                controller = new ImGuiController(Gl, glWindow, inputContext);
 
                 penguin = ObjectResourceReader.CreateObjectFromResource(Gl, "penguin.obj", 2.3f, yaw: 90, roll: -16, onGround: true);
                 skybox = GlObject.CreateSkyBox(Gl);
@@ -134,6 +138,7 @@
                 float step = (float)Math.Min(deltaTime, 0.05);
                 game.AdvanceTime(step, Axis(Key.Left, Key.Right), Axis(Key.Down, Key.Up));
                 cameraDescriptor.Follow(game.Penguin);
+                controller.Update((float)deltaTime);
             }
 
             private static void GlWindow_Render(double deltaTime)
@@ -165,6 +170,7 @@
 
                 DrawSkybox();
                 DrawIce();
+                DrawGui();
             }
 
             private static void DrawSegment(Segment segment)
@@ -226,6 +232,21 @@
                 CheckError();
             }
 
+            private static void DrawGui()
+            {
+                ImGui.Begin("Allapot", ImGuiWindowFlags.AlwaysAutoResize);
+                ImGui.Text($"Ido: {game.Time:F1} s   Sebesseg: {game.Speed:F0}");
+                if (ImGui.Button(cameraDescriptor.TopView ? "Hatso nezet (C)" : "Felulnezet (C)"))
+                    cameraDescriptor.TopView = !cameraDescriptor.TopView;
+                ImGui.SliderFloat("Fenyerosseg", ref LightIntensity, 0, 1);
+                ImGui.SliderFloat("Shininess", ref Shininess, 1, 100);
+                ImGui.Text("Nyilak: iranyitas, Space: szunet, R: ujra");
+                ImGui.Text("U/J: kameraszog, I/K: tavolsag");
+                ImGui.End();
+
+                controller.Render();
+            }
+
             private static unsafe void SetModelMatrix(Matrix4X4<float> modelMatrix)
             {
                 Gl.UniformMatrix4(GetLocation("uModel"), 1, false, (float*)&modelMatrix);
@@ -266,7 +287,7 @@
 
             private static void GlWindow_Closing()
             {
-                foreach (var glObject in new[] { skybox, snow, ice, water })
+                foreach (var glObject in new[] { penguin, skybox, snow, ice, water })
                     glObject.Dispose();
             }
         }
