@@ -30,6 +30,7 @@ namespace GrafikaSzemi
         public const float SegmentLength = 30;
         public const float HalfWidth = 8;
         public const int MaxHealth = 3;
+        public const float HoleRadius = 1.3f;
         private readonly Random random = new();
         private float sidewaysSpeed;
          public const int WinScore = 15;
@@ -81,7 +82,8 @@ namespace GrafikaSzemi
                 for (int i = 0; i < 4; ++i)
                 {
                     segment.Obstacles.Add(new(new(Between(-7, 7), 0, start - 4 - i * 7), random.Next(2) == 0, Between(0, 6.28f)));
-                    segment.Collectibles.Add(new(Between(-6, 6), 0.6f, start - 7.5f - i * 7));
+                    if (i == 2)
+                        segment.Collectibles.Add(new(Between(-6, 6), 0.6f, start - 7.5f - i * 7));
                 }
             }
             return segment;
@@ -171,8 +173,9 @@ namespace GrafikaSzemi
         {
             foreach (var segment in Segments)
             {
-                if (segment.Cracks.Any(c => Touches(c, 1.4f, 0.8f)))
-                    Result = "Beleestel a repedesbe!";
+                if (segment.Cracks.Any(c => (c.X - Penguin.X) * (c.X - Penguin.X) + (c.Z - Penguin.Z) * (c.Z - Penguin.Z)
+                    < HoleRadius * HoleRadius))
+                Result = "Beleestel egy lekbe!";
                 Score += segment.Collectibles.RemoveAll(c => Touches(c, 1f, 1.1f));
 
                 if (Invulnerable <= 0 && segment.Obstacles.RemoveAll(o => Touches(o.Position, 1.4f, 1.4f)) > 0)

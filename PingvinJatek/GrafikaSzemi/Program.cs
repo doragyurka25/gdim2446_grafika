@@ -14,7 +14,7 @@
             private static GameModel game;
             private static CameraDescriptor cameraDescriptor;
 
-            private static GlObject penguin, skybox, snow, ice, water,crack, iceCube,snowBall, tree, fish,goldFish,seal;
+            private static GlObject penguin, skybox, snow, ice, water,crack, iceCube,snowBall, tree, fish,goldFish,seal, holeRim;
 
             private static IWindow glWindow;
             private static GL Gl;
@@ -69,7 +69,8 @@
                     textureName: "tree.png", objectName: "snowtree_tree1_0", verticalCards: true);
                 iceCube = ObjectResourceReader.CreateObjectFromResource(Gl, "ice_cube_texture.obj", 1.7f, onGround: true, textureName: "ice.png");
                 snowBall = ObjectResourceReader.CreateObjectFromResource(Gl, "snow_material.obj", 1.7f, onGround: true, textureName: "snowball.png");
-                crack = GlObject.CreateSquare(Gl, 0.02f, 0.05f, 0.1f);
+                crack = GlObject.CreateDisc(Gl, 0.02f, 0.08f, 0.16f);
+                holeRim = GlObject.CreateDisc(Gl, 0.8f, 0.92f, 1f);
                 SetUpGlProgramAndShaders();
 
                 Gl.ClearColor(System.Drawing.Color.White);
@@ -169,6 +170,7 @@
                 SetUniform3(new Vector3(20, 60, p.Z + 20), "uLightPosition");
                 SetUniform3(new Vector3(camera.X, camera.Y, camera.Z), "uViewPos");
                 Gl.Uniform1(Gl.GetUniformLocation(program, "uShininess"), Shininess);
+                Gl.Uniform1(Gl.GetUniformLocation(program, "uPenguinZ"), p.Z);
 
                 foreach (var segment in game.Segments)
                     DrawSegment(segment);
@@ -220,10 +222,9 @@
 
                 foreach (var c in game.Segments.SelectMany(s => s.Cracks))
                 {
-                    // zig-zag crack
-                    for (int i = 0; i < 5; ++i)
-                        Draw(crack, new(0.8f, 1, 0.22f), c + new Vector3D<float>(-1.2f + i * 0.6f, 0, i % 2 * 0.5f - 0.25f), i % 2 == 0 ? -0.7f : 0.7f);
-                    Draw(crack, new(0.15f, 1, 1.5f), c, 0.3f);
+                    float size = 2 * GameModel.HoleRadius;
+                    Draw(holeRim, new(size + 0.4f, 1, size + 0.4f), c - new Vector3D<float>(0, 0.01f, 0));
+                    Draw(crack, new(size, 1, size), c);
                 }
             }
 
@@ -283,7 +284,10 @@
                         var size = glWindow.Size;
                         ImGui.SetNextWindowPos(new Vector2(size.X / 2f, size.Y / 2f), ImGuiCond.Always, new Vector2(0.5f, 0.5f));
                         ImGui.Begin("Jatek vege", ImGuiWindowFlags.AlwaysAutoResize);
-                        ImGui.Text(game.Result);
+                        bool won = game.Result == "Nyertel!";
+                        var color = won ? new Vector4(0.3f, 1f, 0.3f, 1f) : new Vector4(1f, 0.35f, 0.3f, 1f);
+                        ImGui.TextColored(color, won ? "SIKER! Gratulalok, nyertel!" : "VESZTETTEL!");
+                        ImGui.Text(won ? $"Osszegyujtottel {GameModel.WinScore} halat." : game.Result);
                         ImGui.Text($"Halak: {game.Score}, ido: {game.Time:F1} s");
                         if (ImGui.Button("Uj jatek (R)"))
                             game = new GameModel();

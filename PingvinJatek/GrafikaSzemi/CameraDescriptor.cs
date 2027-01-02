@@ -7,10 +7,9 @@ namespace GrafikaSzemi
         const double AngleChangeStepSize = Math.PI / 180 * 5;
 
         public bool TopView { get; set; } = false;
-
         public double Distance { get; private set; } = 8;
 
-        public double Pitch { get; private set; } = Math.PI / 180 * 25;
+        public double Pitch { get; private set; } = 5 * AngleChangeStepSize; // 25 fok
 
         public Vector3D<float> Target { get; private set; }
 

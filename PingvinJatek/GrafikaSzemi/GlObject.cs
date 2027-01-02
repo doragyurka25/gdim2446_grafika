@@ -143,6 +143,24 @@ namespace GrafikaSzemi
             return result;
         }
 
+        public static GlObject CreateDisc(GL Gl, float r, float g, float b)
+        {
+            const int Sides = 32;
+            var vertices = new List<float> { 0, 0, 0, 0, 1, 0 };
+            var colors = new List<float> { r, g, b, 1 };
+            var indices = new List<uint>();
+
+            for (int i = 0; i < Sides; ++i)
+            {
+                float angle = 2 * MathF.PI * i / Sides;
+                vertices.AddRange([0.5f * MathF.Cos(angle), 0, -0.5f * MathF.Sin(angle), 0, 1, 0]);
+                colors.AddRange([r, g, b, 1]);
+                indices.AddRange([0, (uint)(i + 1), (uint)((i + 1) % Sides + 1)]);
+            }
+
+            return CreateGlObjectFromDescriptions(Gl, vertices.ToArray(), colors.ToArray(), indices.ToArray());
+        }
+
         internal static unsafe GlObject CreateGlObjectFromDescriptions(GL Gl, float[] vertexArray, float[] colorArray, uint[] indexArray, ImageResult textureImage = null)
         {
             uint vao = Gl.GenVertexArray();
